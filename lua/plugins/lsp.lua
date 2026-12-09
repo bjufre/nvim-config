@@ -50,7 +50,42 @@ return {
         capabilities = blink.get_lsp_capabilities(nil, true)
       end
 
+      capabilities.workspace = capabilities.workspace or {}
+      capabilities.workspace.fileOperations = {
+        didCreate = true,
+        didDelete = true,
+        didRename = true,
+        willCreate = true,
+        willDelete = true,
+        willRename = true,
+      }
+
       local env = require("bjufre.env")
+      local project = require("bjufre.project")
+
+      local function uses_biome(bufnr)
+        return project.has_file(bufnr, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" })
+          or project.package_has_key(bufnr, "biome")
+          or project.package_has_key(bufnr, "biomejs")
+          or project.package_has_dependency(bufnr, "@biomejs/biome")
+      end
+
+      local function uses_eslint(bufnr)
+        return project.has_file(bufnr, {
+          "eslint.config.js",
+          "eslint.config.mjs",
+          "eslint.config.cjs",
+          "eslint.config.ts",
+          "eslint.config.mts",
+          "eslint.config.cts",
+          ".eslintrc",
+          ".eslintrc.js",
+          ".eslintrc.cjs",
+          ".eslintrc.json",
+          ".eslintrc.yaml",
+          ".eslintrc.yml",
+        }) or project.package_has_key(bufnr, "eslintConfig") or project.package_has_dependency(bufnr, "eslint")
+      end
 
       local vue_language_server_path = vim.fn.stdpath("data")
         .. "/mason/packages/vue-language-server/node_modules/@vue/language-server"
@@ -59,9 +94,14 @@ return {
       local vue_plugin = {
         name = "@vue/typescript-plugin",
         location = vue_language_server_path,
+        enableForWorkspaceTypeScriptVersions = true,
         languages = { "vue" },
         configNamespace = "typescript",
       }
+
+      local eslint_base_config = vim.lsp.config.eslint or {}
+      local eslint_base_on_attach = eslint_base_config.on_attach
+      local default_log_message_handler = vim.lsp.handlers["window/logMessage"]
 
       local servers = {
         bashls = true,
@@ -104,35 +144,161 @@ return {
         -- Enabled biome formatting, turn off all the other ones generally
         biome = true,
         astro = true,
-        vue_ls = env.with_node_path({}),
-        -- tsgo = {
-        --   init_options = {
-        --     plugins = {
-        --       vue_plugin,
-        --     },
-        --   },
-        --   filetypes = tsserver_filetypes,
-        -- },
-        ts_ls = env.with_node_path({
-          init_options = {
-            plugins = {
-              vue_plugin,
+        vue_ls = env.with_node_path({
+          on_init = function(client)
+            local retries = 0
+
+            local function notify_response(id, body)
+              client:notify("tsserver/response", { { id, body } })
+            end
+
+            local function typescript_handler(_, result, context)
+              if type(result) ~= "table" then
+                return
+              end
+
+              local request = result[1]
+              if type(request) ~= "table" then
+                return
+              end
+
+              local id = request[1]
+              local command = request[2]
+              local payload = request[3]
+
+              if command == "setContext" then
+                notify_response(id, nil)
+                return
+              end
+
+              local ts_client = vim.lsp.get_clients({ bufnr = context.bufnr, name = "vtsls" })[1]
+              if ts_client == nil then
+                if retries <= 10 then
+                  retries = retries + 1
+                  vim.defer_fn(function()
+                    typescript_handler(_, result, context)
+                  end, 100)
+                else
+                  notify_response(id, nil)
+                  vim.notify("Could not find `vtsls` lsp client required by `vue_ls`.", vim.log.levels.ERROR)
+                end
+                return
+              end
+
+              ts_client:exec_cmd({
+                title = "vue_request_forward",
+                command = "typescript.tsserverRequest",
+                arguments = { command, payload },
+              }, { bufnr = context.bufnr }, function(_, response)
+                notify_response(id, response and response.body)
+              end)
+            end
+
+            client.handlers["tsserver/request"] = typescript_handler
+          end,
+          capability_overrides = {
+            documentFormattingProvider = false,
+            documentRangeFormattingProvider = false,
+          },
+        }),
+        eslint = env.with_node_path({
+          settings = {
+            workingDirectory = { mode = "auto" },
+            codeActionOnSave = {
+              enable = false,
+              mode = "all",
+            },
+            format = false,
+          },
+          on_attach = function(client, bufnr)
+            if eslint_base_on_attach ~= nil then
+              eslint_base_on_attach(client, bufnr)
+            end
+
+            if not uses_eslint(bufnr) or uses_biome(bufnr) then
+              return
+            end
+
+            vim.api.nvim_create_autocmd("BufWritePre", {
+              buffer = bufnr,
+              callback = function()
+                vim.cmd("silent! LspEslintFixAll")
+              end,
+            })
+          end,
+        }),
+        vtsls = env.with_node_path({
+          settings = {
+            javascript = {
+              inlayHints = {
+                enumMemberValues = { enabled = true },
+                functionLikeReturnTypes = { enabled = true },
+                parameterNames = { enabled = "literals" },
+                parameterTypes = { enabled = true },
+                propertyDeclarationTypes = { enabled = true },
+                variableTypes = { enabled = false },
+              },
+              preferences = {
+                includePackageJsonAutoImports = "auto",
+                preferGoToSourceDefinition = true,
+              },
+              suggest = {
+                completeFunctionCalls = true,
+              },
+              updateImportsOnFileMove = {
+                enabled = "always",
+              },
+            },
+            typescript = {
+              inlayHints = {
+                enumMemberValues = { enabled = true },
+                functionLikeReturnTypes = { enabled = true },
+                parameterNames = { enabled = "literals" },
+                parameterTypes = { enabled = true },
+                propertyDeclarationTypes = { enabled = true },
+                variableTypes = { enabled = false },
+              },
+              preferences = {
+                includePackageJsonAutoImports = "auto",
+                preferGoToSourceDefinition = true,
+              },
+              suggest = {
+                completeFunctionCalls = true,
+              },
+              updateImportsOnFileMove = {
+                enabled = "always",
+              },
+            },
+            vtsls = {
+              autoUseWorkspaceTsdk = true,
+              tsserver = {
+                globalPlugins = {
+                  vue_plugin,
+                },
+              },
             },
           },
           filetypes = tsserver_filetypes,
-        }),
-        -- vtsls = {
-        --   settings = {
-        --     tsserver = {
-        --       globalPlugins = {
-        --         vue_plugin,
-        --       },
-        --     },
-        --   },
-        --   filetypes = tsserver_filetypes,
-        -- },
+          commands = {
+            setContext = function() end,
+          },
+          handlers = {
+            ["window/logMessage"] = function(err, result, context, config)
+              if result ~= nil and result.message == "Command setContext not found" then
+                return
+              end
 
-        -- denols = true,
+              if default_log_message_handler ~= nil then
+                return default_log_message_handler(err, result, context, config)
+              end
+            end,
+          },
+          capability_overrides = {
+            documentFormattingProvider = false,
+            documentRangeFormattingProvider = false,
+          },
+        }),
+
         jsonls = {
           capability_overrides = {
             documentFormattingProvider = false,
@@ -226,7 +392,6 @@ return {
         "ruby_lsp",
         "dockerls",
         "sqlls",
-        "eslint",
       }, servers_to_install)
 
       require("mason-lspconfig").setup({
@@ -298,6 +463,7 @@ return {
           end
 
           local builtin = require("telescope.builtin")
+          local filetype = vim.bo[bufnr].filetype
 
           vim.opt_local.omnifunc = "v:lua.vim.lsp.omnifunc"
           vim.keymap.set("n", "gd", builtin.lsp_definitions, { buffer = 0 })
@@ -319,7 +485,35 @@ return {
             builtin.diagnostics({ root_dir = true })
           end, { buffer = 0 })
 
-          local filetype = vim.bo[bufnr].filetype
+          if client.server_capabilities.inlayHintProvider ~= nil and vim.lsp.inlay_hint ~= nil then
+            vim.lsp.inlay_hint.enable(true, { bufnr = bufnr })
+            vim.keymap.set("n", "<space>uh", function()
+              local enabled = vim.lsp.inlay_hint.is_enabled({ bufnr = bufnr })
+              vim.lsp.inlay_hint.enable(not enabled, { bufnr = bufnr })
+            end, { buffer = 0, desc = "Toggle inlay hints" })
+          end
+
+          if vim.tbl_contains(tsserver_filetypes, filetype) then
+            vim.keymap.set("n", "<space>co", function()
+              vim.lsp.buf.code_action({
+                apply = true,
+                context = {
+                  only = { "source.organizeImports" },
+                  diagnostics = {},
+                },
+              })
+            end, { buffer = 0, desc = "Organize imports" })
+
+            vim.keymap.set("n", "<space>cS", function()
+              vim.lsp.buf.code_action({
+                context = {
+                  only = { "source" },
+                  diagnostics = {},
+                },
+              })
+            end, { buffer = 0, desc = "Source actions" })
+          end
+
           if disable_semantic_tokens[filetype] then
             client.server_capabilities.semanticTokensProvider = nil
           end

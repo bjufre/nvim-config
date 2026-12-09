@@ -67,6 +67,11 @@ return {
   {
     "kdheepak/lazygit.nvim",
     lazy = true,
+    init = function()
+      -- Ignore stale LG_CONFIG_FILE theme overrides inherited by Neovim.
+      vim.g.lazygit_use_custom_config_file_path = 1
+      vim.g.lazygit_config_file_path = vim.fn.stdpath("config") .. "/../lazygit/config.yml"
+    end,
     dependencies = {
       "nvim-lua/plenary.nvim",
     },

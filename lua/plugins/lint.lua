@@ -16,16 +16,6 @@ return {
     end
 
     local oxlint_configs = { "oxlintrc.json", ".oxlintrc.json", "oxlint.json" }
-    local eslint_configs = {
-      ".eslintrc",
-      ".eslintrc.js",
-      ".eslintrc.json",
-      ".eslintrc.yaml",
-      ".eslintrc.yml",
-      "eslint.config.js",
-      "eslint.config.mjs",
-      "eslint.config.cjs",
-    }
 
     local js_filetypes = {
       "vue",
@@ -55,9 +45,6 @@ return {
           local linters = {}
           if has_config(oxlint_configs) then
             table.insert(linters, "oxlint")
-          end
-          if has_config(eslint_configs) then
-            table.insert(linters, "eslint")
           end
           if #linters > 0 then
             lint.try_lint(linters)

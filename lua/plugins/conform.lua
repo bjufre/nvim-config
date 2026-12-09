@@ -2,8 +2,51 @@ return {
   "stevearc/conform.nvim",
   enabled = true,
   config = function()
-    -- local js_formatters = { "eslint_d", "prettier" }
-    local js_formatters = { "eslint" }
+    local web_filetypes = {
+      javascript = true,
+      javascriptreact = true,
+      svelte = true,
+      typescript = true,
+      typescriptreact = true,
+      vue = true,
+    }
+    local project = require("bjufre.project")
+
+    local function uses_biome(bufnr)
+      return project.has_file(bufnr, { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" })
+        or project.package_has_key(bufnr, "biome")
+        or project.package_has_key(bufnr, "biomejs")
+        or project.package_has_dependency(bufnr, "@biomejs/biome")
+    end
+
+    local function uses_prettier(bufnr)
+      return project.has_file(bufnr, {
+        ".prettierrc",
+        ".prettierrc.json",
+        ".prettierrc.json5",
+        ".prettierrc.toml",
+        ".prettierrc.yaml",
+        ".prettierrc.yml",
+        ".prettierrc.js",
+        ".prettierrc.cjs",
+        ".prettierrc.mjs",
+        "prettier.config.js",
+        "prettier.config.cjs",
+        "prettier.config.mjs",
+      }) or project.package_has_key(bufnr, "prettier") or project.package_has_dependency(bufnr, "prettier")
+    end
+
+    local function web_formatters(bufnr)
+      if uses_biome(bufnr) then
+        return { "biome" }
+      end
+
+      if uses_prettier(bufnr) then
+        return { "prettier" }
+      end
+
+      return {}
+    end
 
     require("conform").setup({
       format_on_save = function(bufnr)
@@ -15,6 +58,10 @@ return {
         -- Do not add timeout to Ruby files since Rubocop might take a while...
         if vim.bo[bufnr].filetype == "ruby" then
           return { lsp_format = "fallback" }
+        end
+
+        if web_filetypes[vim.bo[bufnr].filetype] then
+          return { timeout_ms = 1000, lsp_format = "never" }
         end
 
         return { timeout_ms = 1000, lsp_format = "fallback" }
@@ -42,12 +89,12 @@ return {
         ruby = { "rubocop" },
         eruby = { "erb-formatter" },
 
-        vue = js_formatters,
-        svelte = js_formatters,
-        javascript = js_formatters,
-        javascriptreact = js_formatters,
-        typescript = js_formatters,
-        typescriptreact = js_formatters,
+        vue = web_formatters,
+        svelte = web_formatters,
+        javascript = web_formatters,
+        javascriptreact = web_formatters,
+        typescript = web_formatters,
+        typescriptreact = web_formatters,
         rust = { "rustfmt" },
         -- This will run in all files
         ["*"] = { "trim_whitespace" },

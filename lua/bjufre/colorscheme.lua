@@ -1,7 +1,7 @@
+-- require("bjufre.themes.dayowl")
 require("bjufre.themes.catppuccin")
--- require("bjufre.themes.flexoki")
--- require("bjufre.themes.github")
--- require("bjufre.themes.poimandres")
+-- require("bjufre.themes.vercel")
+-- require("bjufre.themes.tokyonight")
 -- require("bjufre.themes.rose-pine")
 
 -- Configure Vue component highlighting

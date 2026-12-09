@@ -3,11 +3,11 @@ return {
   dependencies = {
     "nvim-tree/nvim-web-devicons",
   },
-  enabled = false,
+  enabled = true,
   lazy = false,
   keys = {
-    { "<leader>ff", "<cmd>NvimTreeFindFile<cr>", desc = "Find File in File Tree" },
-    { "<C-n>", "<cmd>NvimTreeToggle<cr>", desc = "Toggle File Tree" },
+    { "<leader>tf", "<cmd>NvimTreeFindFile<cr>", desc = "Find File in File Tree" },
+    { "<leader>te", "<cmd>NvimTreeToggle<cr>", desc = "Toggle File Tree" },
   },
   opts = {
     filters = {
@@ -18,7 +18,7 @@ return {
     view = {
       adaptive_size = true,
       float = {
-        enable = true,
+        enable = false,
       },
     },
   },

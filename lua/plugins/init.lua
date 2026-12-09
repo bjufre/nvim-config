@@ -5,6 +5,16 @@ return {
 
   -- Colorscheme
   {
+    "tiesen243/vercel.nvim",
+    lazy = false,
+    priority = 1000,
+  },
+  {
+    "folke/tokyonight.nvim",
+    lazy = false,
+    priority = 1000,
+  },
+  {
     "rose-pine/neovim",
     name = "rose-pine",
     priority = 1000,
