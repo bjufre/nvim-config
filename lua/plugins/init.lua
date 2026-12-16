@@ -5,7 +5,7 @@ return {
 
   -- Colorscheme
   {
-    "tiesen243/vercel.nvim",
+    "tiesen243-alt/vercel.nvim",
     lazy = false,
     priority = 1000,
   },

@@ -335,7 +335,7 @@ return {
 
         -- TODO: Move to `expert` the official LSP server
         elixirls = {
-          cmd = { "/Users/bj/.local/share/nvim/mason/bin/elixir-ls" },
+          cmd = { vim.fn.stdpath("data") .. "/mason/bin/elixir-ls" },
           root_markers = { "mix.exs" },
         },
 

@@ -8,8 +8,9 @@ return {
     -- Install the vscode-js-debug adapter
     {
       "microsoft/vscode-js-debug",
-      -- After install, build it and rename the dist directory to out
-      build = "npm install --legacy-peer-deps --no-save && npx gulp dapDebugServer && rm -rf out && mv dist out",
+      -- After install, build it and rename the dist directory to out.
+      -- --ignore-scripts skips its postinstall (Playwright Chromium for its own tests; unsupported on newer distros).
+      build = "npm install --legacy-peer-deps --no-save --ignore-scripts && npx gulp dapDebugServer && rm -rf out && mv dist out",
       version = "1.*",
     },
     {
